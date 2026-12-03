@@ -72,7 +72,7 @@
 | `scripts/arabicui/` | فحوص القاموس والصياغة وسلوك التعريب والترحيل |
 | `scripts/rtl/` | اختبارات دورة RTL وموضع القوائم |
 | `scripts/hideDms/` و`scripts/forkPolicy/` | فحوص إخفاء الخاص وحماية تخصيصات النسخة |
-| `.github/workflows/arabicui-release.yml` | بناء المثبتات ونشر الملفات |
+| `.github/workflows/arabicui-release.yml` و`arabicui-release-macos.yml` | بناء ونشر Windows أولًا، وبناء ورفع DMG الخاص بـ macOS بشكل مستقل |
 | `.github/workflows/sync-upstream.yml` | دمج upstream واختباره قبل الرفع وتشغيل الإصدار |
 | `website/` | موقع التحميل، مستقل عن تشغيل الإضافات |
 

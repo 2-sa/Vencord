@@ -1,0 +1,90 @@
+name: Release ArabicUI Vencord (macOS)
+
+on:
+    workflow_dispatch:
+permissions:
+    contents: write
+
+concurrency:
+    group: arabicui-release-macos
+    cancel-in-progress: true
+
+env:
+    FORCE_COLOR: true
+
+jobs:
+    build-macos:
+        name: Build and upload universal macOS installer
+        runs-on: macos-latest
+
+        steps:
+            - name: Check out Vencord
+              uses: actions/checkout@v7
+
+            - name: Set up pnpm
+              uses: pnpm/action-setup@v6
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v6
+              with:
+                  node-version: 24
+                  cache: pnpm
+
+            - name: Set up Go
+              uses: actions/setup-go@v7
+              with:
+                  go-version: "1.26"
+                  cache: false
+
+            - name: Install Vencord dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Test Vencord and plugins
+              run: pnpm test
+
+            - name: Check out official installer
+              run: git clone --depth 1 https://github.com/Vencord/Installer.git installer
+
+            - name: Configure installer for ArabicUI releases and config path
+              run: python3 scripts/build/patchInstaller.py installer
+
+            - name: Install macOS build tools
+              run: brew install pkg-config sdl2 create-dmg
+
+            - name: Build universal DMG
+              working-directory: installer
+              run: |
+                  short_sha="${GITHUB_SHA::7}"
+                  make ARCH=universal GUI=1 DMG=1 HASH="$short_sha" VERSION="arabicui-$short_sha"
+                  cp build/VencordInstaller.dmg ../ArabicUI-Vencord-macOS-Universal.dmg
+
+            - name: Verify macOS release file
+              run: |
+                  test -s ArabicUI-Vencord-macOS-Universal.dmg
+                  file ArabicUI-Vencord-macOS-Universal.dmg
+
+            - name: Upload build artifact
+              uses: actions/upload-artifact@v7
+              with:
+                  retention-days: 1
+                  name: ArabicUI-macOS-${{ github.sha }}
+                  path: ArabicUI-Vencord-macOS-Universal.dmg
+                  if-no-files-found: error
+
+            - name: Attach macOS installer to release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+              run: |
+                  short_sha="${GITHUB_SHA::7}"
+                  tag="arabicui-$short_sha"
+                  title="ArabicUI Vencord $short_sha"
+                  notes="ArabicUI fork on Vencord 1.15.16. Includes universal macOS installer for ArabicUI."
+
+                  if ! gh release view "$tag" >/dev/null 2>&1; then
+                      gh release create "$tag" --target "$GITHUB_SHA" --title "$title" --notes "$notes" --latest || true
+                  fi
+
+                  gh release upload "$tag" \
+                      ArabicUI-Vencord-macOS-Universal.dmg \
+                      --clobber
