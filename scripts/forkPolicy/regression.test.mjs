@@ -39,6 +39,25 @@ test("CSP allows VenCloud without restoring the wildcard for developer services"
     assert.match(csp, /["']api\.vencord\.dev["']\s*:\s*ConnectSrc/);
 });
 
+test("patchInstaller rewrites all upstream Vencord and vencord.dev links to the ArabicUI fork", () => {
+    const patcher = read("scripts/build/patchInstaller.py");
+    for (const expected of [
+        "2-sa/Vencord",
+        "https://vencord-2-sa.vercel.app",
+        "ArabicUI-Vencord-macOS-Universal.dmg",
+        "patch_constants",
+        "patch_self_updater",
+        "patch_gui",
+        "patch_cli",
+        "assert_no_upstream_links",
+        "github.com/Vendicated/Vencord",
+        "github.com/Vencord/Installer",
+        "vencord.dev"
+    ]) {
+        assert.equal(patcher.includes(expected), true, `Missing ${expected} in patchInstaller.py`);
+    }
+});
+
 // Render the real settings component with Discord services stubbed. This catches
 // the upstream card returning even if its helper or image constants are renamed.
 const settingsCode = ts.transpileModule(read("src/components/settings/tabs/vencord/index.tsx"), {

@@ -60,7 +60,7 @@ jobs:
                   export GOPATH=/mingw64
                   go install github.com/tc-hib/go-winres@latest
                   go-winres make --product-version 1.0.0
-                  installer_hash="$(git rev-parse --short HEAD)"
+                  installer_hash="${GITHUB_SHA::7}"
                   CGO_LDFLAGS_ALLOW='-l:.*\.a' CGO_ENABLED=1 GOOS=windows GOARCH=amd64 go build -v -tags static -ldflags "-s -w -H=windowsgui -extldflags=-static -X vencordinstaller/buildinfo.InstallerGitHash=$installer_hash" -o ../VencordInstaller.exe
 
             - name: Verify release files
@@ -134,7 +134,7 @@ jobs:
               working-directory: installer
               run: |
                   short_sha="${GITHUB_SHA::7}"
-                  make ARCH=universal GUI=1 DMG=1 VERSION="arabicui-$short_sha"
+                  make ARCH=universal GUI=1 DMG=1 HASH="$short_sha" VERSION="arabicui-$short_sha"
                   cp build/VencordInstaller.dmg ../ArabicUI-Vencord-macOS-Universal.dmg
 
             - name: Verify macOS release file
