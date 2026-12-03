@@ -1,0 +1,57 @@
+/* Load IBM Plex Sans Arabic for Arabic codepoints only while keeping Discord's gg sans for Latin and digits. */
+@font-face {
+    font-family: "IBM Plex Sans Arabic";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 400;
+    src: url("https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-arabic@5.3.0/files/ibm-plex-sans-arabic-arabic-400-normal.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC4, U+10EFC-10EFF, U+1EE00-1EEBB, U+1EEF0-1EEF1;
+    size-adjust: 108%;
+}
+
+@font-face {
+    font-family: "IBM Plex Sans Arabic";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 500;
+    src: url("https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-arabic@5.3.0/files/ibm-plex-sans-arabic-arabic-500-normal.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC4, U+10EFC-10EFF, U+1EE00-1EEBB, U+1EEF0-1EEF1;
+    size-adjust: 108%;
+}
+
+@font-face {
+    font-family: "IBM Plex Sans Arabic";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 600;
+    src: url("https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-arabic@5.3.0/files/ibm-plex-sans-arabic-arabic-600-normal.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC4, U+10EFC-10EFF, U+1EE00-1EEBB, U+1EEF0-1EEF1;
+    size-adjust: 108%;
+}
+
+@font-face {
+    font-family: "IBM Plex Sans Arabic";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 700;
+    src: url("https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-arabic@5.3.0/files/ibm-plex-sans-arabic-arabic-700-normal.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC4, U+10EFC-10EFF, U+1EE00-1EEBB, U+1EEF0-1EEF1;
+    size-adjust: 108%;
+}
+
+/* Prepend the Arabic-scoped font face so non-Arabic glyphs fall straight through to gg sans. */
+:root,
+html,
+body,
+#app-mount,
+#app-mount [class*="theme-"],
+#app-mount [class*="visual-refresh"] {
+    --font-primary: "IBM Plex Sans Arabic", "gg sans", "Noto Sans", "Helvetica Neue", helvetica, arial, sans-serif;
+    --font-display: "IBM Plex Sans Arabic", "gg sans", "Noto Sans", "Helvetica Neue", helvetica, arial, sans-serif;
+}
+
+/* Prevent Discord tracking rules from breaking connected Arabic letters. */
+#app-mount,
+#app-mount :not(code, pre, kbd, samp) {
+    letter-spacing: 0;
+}
