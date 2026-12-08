@@ -90,7 +90,6 @@ export default definePlugin({
     authors: [Devs.TwoSa],
     tags: ["Privacy", "Utility"],
     dependencies: ["ServerListAPI"],
-    enabledByDefault: true,
     settings,
 
     start() {

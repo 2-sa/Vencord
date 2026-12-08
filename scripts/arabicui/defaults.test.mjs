@@ -18,27 +18,32 @@ const desktop = Object.fromEntries(ARABIC_UI_DEFAULTS_V1.map(name => [name, {}])
 
 test("the agreed one-time rollout keeps its exact plugin list", () => {
     assert.deepEqual([...ARABIC_UI_DEFAULTS_V1], [
-        "YoutubeAdblock", "BetterSettings", "FixImagesQuality", "ValidReply",
-        "CharacterCounter", "PermissionsViewer", "ReviewDB", "HideDMs"
+        "YoutubeAdblock", "BetterSettings", "CharacterCounter"
     ]);
 });
 
-test("rollout enables the agreed plugins and preserves all other settings", () => {
+test("rollout enables the agreed plugins and leaves disabled-by-default plugins off", () => {
+    const disabledByDefault = [
+        "ArabicUI", "RTL", "HideDMs", "FixImagesQuality",
+        "ValidReply", "PermissionsViewer", "ReviewDB", "ImageZoom"
+    ];
     const state = {
-        plugins: Object.fromEntries(ARABIC_UI_DEFAULTS_V1.map(name => [name, { enabled: false, isFavorite: true }])),
+        plugins: Object.fromEntries([...ARABIC_UI_DEFAULTS_V1, ...disabledByDefault].map(name => [name, { enabled: false, isFavorite: true }])),
         themeLinks: ["custom-theme"],
     };
     state.plugins.HideDMs.hidden = false;
-    state.plugins.ImageZoom = { enabled: false };
-    state.plugins.ArabicUI = { enabled: false };
-    applyArabicUiDefaultsV1(state, desktop);
+    applyArabicUiDefaultsV1(state, {
+        ...desktop,
+        ...Object.fromEntries(disabledByDefault.map(name => [name, {}]))
+    });
     for (const name of ARABIC_UI_DEFAULTS_V1) {
         assert.equal(state.plugins[name].enabled, true);
         assert.equal(state.plugins[name].isFavorite, true);
     }
     assert.equal(state.plugins.HideDMs.hidden, false);
-    assert.equal(state.plugins.ImageZoom.enabled, false);
-    assert.equal(state.plugins.ArabicUI.enabled, false);
+    for (const name of disabledByDefault) {
+        assert.equal(state.plugins[name].enabled, false);
+    }
     assert.deepEqual(state.themeLinks, ["custom-theme"]);
 });
 
@@ -65,10 +70,10 @@ test("browser skips desktop-only plugins and migrates them once when available l
     applyArabicUiDefaultsV1(state, browser);
     assert.equal(state.plugins.YoutubeAdblock, undefined);
     assert.equal(state.arabicUiDefaultsV1Applied.includes("YoutubeAdblock"), false);
-    state.plugins.ReviewDB.enabled = false;
+    state.plugins.CharacterCounter.enabled = false;
     applyArabicUiDefaultsV1(state, desktop);
     assert.equal(state.plugins.YoutubeAdblock.enabled, true);
-    assert.equal(state.plugins.ReviewDB.enabled, false);
+    assert.equal(state.plugins.CharacterCounter.enabled, false);
     state.plugins.YoutubeAdblock.enabled = false;
     applyArabicUiDefaultsV1(state, desktop);
     assert.equal(state.plugins.YoutubeAdblock.enabled, false);

@@ -17,7 +17,6 @@ export default definePlugin({
     name: "RTL",
     description: "يعرض واجهة Discord كاملة من اليمين إلى اليسار لتناسب اللغة العربية.",
     authors: [Devs.TwoSa],
-    enabledByDefault: true,
 
     patches: [{
         find: "submenuPaddingContainer",

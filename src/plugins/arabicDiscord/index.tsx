@@ -485,7 +485,6 @@ export default definePlugin({
     name: "ArabicUI",
     description: "يترجم واجهة ديسكورد إلى العربية.",
     authors: [Devs.TwoSa],
-    enabledByDefault: true,
     managedStyle,
     settingsAboutComponent: () => (
         <Paragraph>

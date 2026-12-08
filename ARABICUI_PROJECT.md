@@ -22,7 +22,7 @@
 
 ## التعريب وسلوكه المقصود
 
-تعمل ArabicUI من `src/plugins/arabicDiscord/`، وهي مفعّلة افتراضيًا. يطابق
+تعمل ArabicUI من `src/plugins/arabicDiscord/`، وهي معطّلة افتراضيًا. يطابق
 `ar.json` عبارات الواجهة، وتعالج أنماط `index.tsx` النصوص ذات الأرقام والأسماء
 المتغيرة. لا تستبدل الإضافة Discord أو وظائفه.
 
@@ -109,13 +109,13 @@ pnpm testRTL
 
 ينفذ `applyArabicUiDefaultsV1` في `src/utils/arabicUiDefaults.ts` قبل حل
 الاعتمادات وتسجيل الترقيعات. يفعّل مرة واحدة: YoutubeAdblock وBetterSettings
-وFixImagesQuality وValidReply وCharacterCounter وPermissionsViewer وReviewDB
-وHideDMs، حتى لو كانت معطلة سابقًا.
+وCharacterCounter، حتى لو كانت معطلة سابقًا.
 
 يحفظ الأسماء المعالجة في `arabicUiDefaultsV1Applied`، ثم يحترم تعطيل المستخدم
 لاحقًا. تُتجاوز الإضافات غير المتاحة دون تسجيلها حتى تصبح متاحة. لا تُضاف
 إضافات جديدة إلى هذه القائمة الثابتة، ولا تتغير بقية إعداداتها أو حالة إخفاء
-الخاص. لا يفرض الترحيل تفعيل ArabicUI أو ImageZoom. حذف سجل الترحيل أو
+الخاص. تبقى ArabicUI وRTL وHideDMs وFixImagesQuality وValidReply
+وPermissionsViewer وReviewDB وImageZoom معطّلة افتراضيًا. حذف سجل الترحيل أو
 استعادة إعدادات قديمة تخلو منه يسمح بتشغيله مجددًا.
 
 ## المزامنة والبناء والنشر

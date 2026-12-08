@@ -9,12 +9,7 @@
 export const ARABIC_UI_DEFAULTS_V1 = [
     "YoutubeAdblock",
     "BetterSettings",
-    "FixImagesQuality",
-    "ValidReply",
-    "CharacterCounter",
-    "PermissionsViewer",
-    "ReviewDB",
-    "HideDMs"
+    "CharacterCounter"
 ] as const;
 
 interface MigrationSettings {
