@@ -1,9 +1,16 @@
+/*
+ * Vencord, a Discord client mod
+ * Copyright (c) 2026 Vendicated and contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+
 import ts from "typescript";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -83,6 +90,7 @@ for (const donor of [false, true]) {
             vm.runInNewContext(settingsCode, {
                 exports,
                 require: () => services,
+                IS_DEV: false,
                 IS_WEB: false,
                 IS_WINDOWS: true,
                 IS_DISCORD_DESKTOP: true,
@@ -101,3 +109,46 @@ for (const donor of [false, true]) {
         });
     }
 }
+
+test("AddonCard reserves two lines with min-height: 2lh for Arabic descriptions", () => {
+    const css = read("src/components/settings/AddonCard.css");
+    assert.match(css, /\.vc-addon-note\s*\{[^}]*min-height:\s*2lh;/s);
+    assert.match(css, /\.vc-addon-note\s*\{[^}]*line-clamp:\s*2;/s);
+});
+
+test("RTL stylesheet keeps profiles, horizontal sliders, and guild rail LTR", () => {
+    const css = read("src/plugins/rtl/style.css");
+    assert.match(css, /\[class\*="guilds_"\]\s*\{[^}]*direction:\s*ltr;/s);
+    assert.match(css, /\[role="slider"\]\[aria-orientation="horizontal"\]\s*\{[^}]*direction:\s*ltr;/s);
+    assert.match(css, /\[role="dialog"\]:has\(main\[class\*="profile_"\]\)[\s\S]*?direction:\s*ltr;/);
+});
+
+test("download website points to 2-sa/Vencord releases and expected installer assets", () => {
+    const appJs = read("website/app.js");
+    assert.ok(appJs.includes("https://api.github.com/repos/2-sa/Vencord/releases/latest"));
+    assert.ok(appJs.includes("VencordInstaller.exe"));
+    assert.ok(appJs.includes("ArabicUI-Vencord-macOS-Universal.dmg"));
+});
+
+test("website GitHub blob/tree links resolve to existing repository paths", () => {
+    for (const file of ["website/index.html", "website/llms.txt"]) {
+        const content = read(file);
+        for (const match of content.matchAll(/https:\/\/github\.com\/2-sa\/Vencord\/(?:blob|tree)\/main\/([^\s"'<>)]+)/g)) {
+            assert.equal(existsSync(path.join(root, match[1])), true, `Broken repo link in ${file}: ${match[0]}`);
+        }
+    }
+});
+
+test("fork-owned source files avoid raw console calls and TODO/FIXME stubs", () => {
+    const forkFiles = [
+        "src/plugins/arabicDiscord/index.tsx",
+        "src/plugins/rtl/index.ts",
+        "src/plugins/hideDms/index.tsx",
+        "src/utils/arabicUiDefaults.ts"
+    ];
+    for (const file of forkFiles) {
+        const content = read(file);
+        assert.doesNotMatch(content, /\bconsole\./, `Use Logger instead of raw console.* in ${file}`);
+        assert.doesNotMatch(content, /\b(?:TODO|FIXME|XXX)\b/, `Remove TODO/FIXME/XXX stub in ${file}`);
+    }
+});

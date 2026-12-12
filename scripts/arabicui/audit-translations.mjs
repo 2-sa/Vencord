@@ -1,5 +1,12 @@
+/*
+ * Vencord, a Discord client mod
+ * Copyright (c) 2026 Vendicated and contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
 import { validateTranslations } from "./check-translations.mjs";
 
 // Case/apostrophe variants remain separate runtime keys. Report conflicts for

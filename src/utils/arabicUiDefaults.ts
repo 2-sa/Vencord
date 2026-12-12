@@ -7,7 +7,7 @@
 // This is a fixed, one-time rollout. Future default plugins must not be added
 // here: users may have already chosen to disable them after this migration.
 export const ARABIC_UI_DEFAULTS_V1 = [
-    "YoutubeAdblock",
+    "BetterYouTubeEmbeds",
     "BetterSettings",
     "CharacterCounter"
 ] as const;
@@ -25,7 +25,7 @@ export function applyArabicUiDefaultsV1(settings: MigrationSettings, availablePl
     let changed = false;
 
     for (const name of ARABIC_UI_DEFAULTS_V1) {
-        // In particular, YoutubeAdblock is absent from browser builds. Do not
+        // In particular, BetterYouTubeEmbeds is absent from browser builds. Do not
         // mark it done until it is actually available (e.g. on desktop later).
         if (applied.has(name) || !Object.hasOwn(availablePlugins, name)) continue;
 

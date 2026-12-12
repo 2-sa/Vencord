@@ -1,3 +1,9 @@
+/*
+ * Vencord, a Discord client mod
+ * Copyright (c) 2026 Vendicated and contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 const releaseBase = "https://github.com/2-sa/Vencord/releases";
 const statusElement = document.querySelector("#release-status");
 const themeToggle = document.querySelector("#theme-toggle");
@@ -28,7 +34,7 @@ systemTheme.addEventListener("change", event => {
 
 document.querySelectorAll("[data-language]").forEach(button => {
     button.addEventListener("click", () => {
-        const language = button.dataset.language;
+        const { language } = button.dataset;
         document.querySelectorAll("[data-language]").forEach(item => item.setAttribute("aria-pressed", String(item === button)));
         const demo = document.querySelector(".discord-window");
         demo.lang = language;

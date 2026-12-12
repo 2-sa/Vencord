@@ -1,7 +1,14 @@
+/*
+ * Vencord, a Discord client mod
+ * Copyright (c) 2026 Vendicated and contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { validateTranslations } from "./check-translations.mjs";
+
 import { auditTranslations } from "./audit-translations.mjs";
+import { validateTranslations } from "./check-translations.mjs";
 
 test("rejects exact duplicate keys even with identical translations", () => {
     assert.throws(() => validateTranslations('{"Open":"فتح","Open":"فتح"}'), /duplicates/);
@@ -19,7 +26,7 @@ test("handles escaped quotes and colons in strings", () => {
     assert.equal(validateTranslations('{"Say \\"Hi\\":":"قل مرحبًا:"}'), 1);
 });
 test("rejects malformed JSON, nested values and empty translations", () => {
-    for (const value of ['{"a":', '{"a":{}}', '{"a":""}', '[]']) {
+    for (const value of ['{"a":', '{"a":{}}', '{"a":""}', "[]"]) {
         assert.throws(() => validateTranslations(value));
     }
 });
@@ -39,10 +46,10 @@ test("audit distinguishes legitimate shared values from conflicting source varia
 });
 test("audit detects quote and dash variant conflicts", () => {
     const audit = auditTranslations(JSON.stringify({
-        'EDIT ROLE —': 'تعديل الرتبة —',
-        'EDIT ROLE -': 'تعديل الرتبة -',
-        'Click "Add"': 'اضغط «إضافة»',
-        'Click “Add”': 'انقر “إضافة”'
+        "EDIT ROLE —": "تعديل الرتبة —",
+        "EDIT ROLE -": "تعديل الرتبة -",
+        'Click "Add"': "اضغط «إضافة»",
+        "Click “Add”": "انقر “إضافة”"
     }));
     assert.equal(audit.sourceVariantGroups, 2);
     assert.equal(audit.conflictingVariants.length, 2);

@@ -1,7 +1,14 @@
+/*
+ * Vencord, a Discord client mod
+ * Copyright (c) 2026 Vendicated and contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
+
 import { build } from "esbuild";
 
 // Bundle the production implementation; stub Discord imports, not translation logic.
@@ -74,8 +81,8 @@ function fixture(now = () => 0) {
         cancelAnimationFrame: id => { cancelledFrames.push(id); }
     };
     vm.runInNewContext(result.outputFiles[0].text, context);
-    context.module.exports.translateTree = root => { for (const _ of context.module.exports.translateTreeSteps(root)) {} };
-    context.module.exports.forgetTree = root => { for (const _ of context.module.exports.forgetTreeSteps(root)) {} };
+    context.module.exports.translateTree = root => { Array.from(context.module.exports.translateTreeSteps(root)); };
+    context.module.exports.forgetTree = root => { Array.from(context.module.exports.forgetTreeSteps(root)); };
     const root = new TestElement();
     root.connected = true;
     document.body = root;

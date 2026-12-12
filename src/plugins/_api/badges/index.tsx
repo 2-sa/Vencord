@@ -16,18 +16,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import "./fixDiscordBadgePadding.css";
-
 import { _getBadges, BadgePosition, BadgeRarity, BadgeUserArgs, DirectoryBadge, ProfileBadge } from "@api/Badges";
 import ErrorBoundary from "@components/ErrorBoundary";
-import { CopyIcon, LinkIcon } from "@components/Icons";
 import { openContributorModal } from "@components/settings/tabs";
 import { Devs } from "@utils/constants";
-import { copyWithToast } from "@utils/discord";
 import { Logger } from "@utils/Logger";
 import { shouldShowContributorBadge } from "@utils/misc";
 import definePlugin from "@utils/types";
-import { ContextMenuApi, Menu, UserStore } from "@webpack/common";
+import { UserStore } from "@webpack/common";
 
 const ContributorBadge: ProfileBadge = {
     id: "vencord_contributor_badge",
@@ -62,33 +58,6 @@ function toDirectoryBadge(b: ProfileBadge, userId: string): DirectoryBadge {
     };
 }
 
-function BadgeContextMenu({ badge }: { badge: Omit<ProfileBadge, "id"> & BadgeUserArgs; }) {
-    return (
-        <Menu.Menu
-            navId="vc-badge-context"
-            onClose={ContextMenuApi.closeContextMenu}
-            aria-label="Badge Options"
-        >
-            {badge.description && (
-                <Menu.MenuItem
-                    id="vc-badge-copy-name"
-                    label="Copy Badge Name"
-                    action={() => copyWithToast(badge.description!)}
-                    leadingAccessory={{ type: "icon", icon: CopyIcon }}
-                />
-            )}
-            {badge.iconSrc && (
-                <Menu.MenuItem
-                    id="vc-badge-copy-link"
-                    label="Copy Badge Image Link"
-                    action={() => copyWithToast(badge.iconSrc!)}
-                    leadingAccessory={{ type: "icon", icon: LinkIcon }}
-                />
-            )}
-        </Menu.Menu>
-    );
-}
-
 export default definePlugin({
     name: "BadgeAPI",
     description: "API to add badges to users",
@@ -102,12 +71,6 @@ export default definePlugin({
                     match: /alt:" ","aria-hidden":!0,src:.{0,50}(\i).iconSrc/,
                     replace: "...$1.props,$&"
                 },
-                // Path with 2026-04-badge-discovery OFF
-                {
-                    match: /(?<=forceOpen:.{0,40}?ariaHidden:!0,)children:(?=.{0,50}?(\i)\.id)/,
-                    replace: "children:$1.component?$self.renderBadgeComponent({...$1}):"
-                },
-                // Path with 2026-04-badge-discovery ON
                 {
                     match: /(?<=fallbackIconSrc:.{0,50}?)children:(?=.{0,50}?(\i)\.id)/,
                     replace: "children:$1.component?$self.renderBadgeComponent({...$1}):"

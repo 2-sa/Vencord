@@ -16,7 +16,7 @@
 
 - [الموقع وصفحة التحميل](https://vencord-2-sa.vercel.app/): التعريف والتثبيت والأسئلة الشائعة.
 - [مستودع ArabicUI](https://github.com/2-sa/Vencord): مصدر الكود والتغييرات.
-- [توثيق المشروع](https://github.com/2-sa/Vencord/blob/main/ARABICUI_PROJECT.md): آلية التعريب وحدوده وبناء المثبتات.
+- [كود ArabicUI](https://github.com/2-sa/Vencord/tree/main/src/plugins/arabicDiscord): آلية التعريب والقاموس.
 - [الإصدارات](https://github.com/2-sa/Vencord/releases): المصدر المعتمد لمعرفة الإصدار الحالي وملفات التحميل.
 - [الإبلاغ عن مشكلة](https://github.com/2-sa/Vencord/issues): الأخطاء والنصوص غير المترجمة.
 - [Vencord الأصلي](https://github.com/Vendicated/Vencord): المشروع الأساسي.

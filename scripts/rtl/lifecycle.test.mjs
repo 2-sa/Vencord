@@ -1,7 +1,14 @@
+/*
+ * Vencord, a Discord client mod
+ * Copyright (c) 2026 Vendicated and contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
+
 import ts from "typescript";
 
 const source = readFileSync(new URL("../../src/plugins/rtl/index.ts", import.meta.url), "utf8");
@@ -105,7 +112,7 @@ test("submenu placement follows plugin enable and disable without forcing offscr
 test("both submenu render paths change placement while retaining Discord edge handling", () => {
     const { plugin } = loadPlugin();
     const fixture = 'submenuPaddingContainer;({placement:"right-start",autoFlip:!0,viewportPadding:48});({placement:"right-start",autoFlip:!0,shiftPadding:8})';
-    const replacement = plugin.patches[0].replacement;
+    const { replacement } = plugin.patches[0];
     const patched = fixture.replace(replacement.match, replacement.replace);
     assert.equal((patched.match(/getSubmenuPlacement\(\)/g) || []).length, 2);
     assert.ok(patched.includes("autoFlip:!0,viewportPadding:48"));

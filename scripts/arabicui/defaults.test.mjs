@@ -1,6 +1,13 @@
+/*
+ * Vencord, a Discord client mod
+ * Copyright (c) 2026 Vendicated and contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+
 import { build } from "esbuild";
 
 const result = await build({
@@ -18,7 +25,7 @@ const desktop = Object.fromEntries(ARABIC_UI_DEFAULTS_V1.map(name => [name, {}])
 
 test("the agreed one-time rollout keeps its exact plugin list", () => {
     assert.deepEqual([...ARABIC_UI_DEFAULTS_V1], [
-        "YoutubeAdblock", "BetterSettings", "CharacterCounter"
+        "BetterYouTubeEmbeds", "BetterSettings", "CharacterCounter"
     ]);
 });
 
@@ -65,18 +72,18 @@ test("saved migration survives restart without overriding subsequent user choice
 
 test("browser skips desktop-only plugins and migrates them once when available later", () => {
     const browser = { ...desktop };
-    delete browser.YoutubeAdblock;
+    delete browser.BetterYouTubeEmbeds;
     const state = { plugins: {} };
     applyArabicUiDefaultsV1(state, browser);
-    assert.equal(state.plugins.YoutubeAdblock, undefined);
-    assert.equal(state.arabicUiDefaultsV1Applied.includes("YoutubeAdblock"), false);
+    assert.equal(state.plugins.BetterYouTubeEmbeds, undefined);
+    assert.equal(state.arabicUiDefaultsV1Applied.includes("BetterYouTubeEmbeds"), false);
     state.plugins.CharacterCounter.enabled = false;
     applyArabicUiDefaultsV1(state, desktop);
-    assert.equal(state.plugins.YoutubeAdblock.enabled, true);
+    assert.equal(state.plugins.BetterYouTubeEmbeds.enabled, true);
     assert.equal(state.plugins.CharacterCounter.enabled, false);
-    state.plugins.YoutubeAdblock.enabled = false;
+    state.plugins.BetterYouTubeEmbeds.enabled = false;
     applyArabicUiDefaultsV1(state, desktop);
-    assert.equal(state.plugins.YoutubeAdblock.enabled, false);
+    assert.equal(state.plugins.BetterYouTubeEmbeds.enabled, false);
 });
 
 test("initial migration writes arabicUiDefaultsV1Applied once after the loop", () => {
