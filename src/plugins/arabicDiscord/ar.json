@@ -3251,5 +3251,20 @@
     ". From there, you can toggle on or off Activity Joining for just that server.": ". يمكنك بعدها السماح بالانضمام إلى نشاطك أو منعه في ذلك السيرفر وحده.",
     "Looking for per-server controls? Navigate to the server, select the dropdown menu next to the server name, then select Privacy Settings. From there, you can toggle on or off Activity Joining for just that server.": "لضبط الخيارات لكل سيرفر، افتح السيرفر ثم القائمة بجوار اسمه، واختر إعدادات الخصوصية. يمكنك بعدها السماح بالانضمام إلى نشاطك أو منعه في ذلك السيرفر وحده.",
     "Control how your game and app activity is shared—what's visible and who sees it. You're sharing activity with": "تحكّم في مشاركة نشاط ألعابك وتطبيقاتك، وما يظهر منه ومن يراه. تشارك نشاطك مع",
-    "Control how your game and app activity is shared—what’s visible and who sees it. You’re sharing activity with": "تحكّم في مشاركة نشاط ألعابك وتطبيقاتك، وما يظهر منه ومن يراه. تشارك نشاطك مع"
+    "Control how your game and app activity is shared—what’s visible and who sees it. You’re sharing activity with": "تحكّم في مشاركة نشاط ألعابك وتطبيقاتك، وما يظهر منه ومن يراه. تشارك نشاطك مع",
+    "Block Discord Phoenix": "حظر Discord Phoenix",
+    "Stop Discord from switching to Phoenix, which isn't supported by Vencord": "منع ديسكورد من التبديل إلى Phoenix لأنه غير مدعوم في فينكورد",
+    "Vencord disabled Discord Phoenix": "عطّل فينكورد التبديل إلى Discord Phoenix",
+    "Open Vencord Settings": "فتح إعدادات فينكورد",
+    "Got it": "حسنًا",
+    "Game rules": "قواعد الألعاب",
+    "Set status": "تعيين الحالة",
+    "Block changes": "منع التغيير",
+    "Reset all": "إعادة ضبط الكل",
+    "Search registered games...": "ابحث في الألعاب المسجلة...",
+    "By default, your status is changed for all games.": "تتغير حالتك افتراضيًا مع جميع الألعاب.",
+    "If you set a game to \"Set status\", only games set to \"Set status\" will change your status.": "إذا حددت «تعيين الحالة» للعبة، فلن تتغير حالتك إلا عند تشغيل الألعاب المحددة بهذا الخيار فقط.",
+    "If you set a game to \"Block changes\", your status will not be changed while that game is running.": "إذا حددت «منع التغيير» للعبة، فلن تتغير حالتك أثناء تشغيل تلك اللعبة.",
+    "Launch a game or add one to Registered Games to see it here.": "شغّل لعبة أو أضفها إلى الألعاب المسجلة لتظهر هنا.",
+    "Not registered. Choose \"Default\" to remove this rule.": "غير مسجلة. اختر «افتراضي» لإزالة هذه القاعدة."
 }
