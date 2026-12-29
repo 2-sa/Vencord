@@ -42,23 +42,29 @@ jobs:
             - name: Configure installer for ArabicUI releases and Windows config path
               run: python scripts/build/patchInstaller.py installer
 
+            - name: Set up Go
+              uses: actions/setup-go@v7
+              with:
+                  go-version: "1.26"
+                  cache: false
+
             - name: Set up MSYS2 build tools
               uses: msys2/setup-msys2@v2
               with:
+                  msystem: UCRT64
+                  path-type: inherit
                   update: true
                   install: >-
                       git
-                      mingw-w64-x86_64-gcc
-                      mingw-w64-x86_64-SDL2
-                      mingw-w64-x86_64-go
+                      mingw-w64-ucrt-x86_64-gcc
+                      mingw-w64-ucrt-x86_64-SDL2
 
             - name: Build VencordInstaller.exe
               shell: msys2 {0}
               working-directory: installer
               run: |
-                  export GOROOT=/mingw64/lib/go
-                  export GOPATH=/mingw64
                   go install github.com/tc-hib/go-winres@latest
+                  export PATH="$(cygpath -u "$(go env GOPATH)")/bin:$PATH"
                   go-winres make --product-version 1.0.0
                   installer_hash="${GITHUB_SHA::7}"
                   CGO_LDFLAGS_ALLOW='-l:.*\.a' CGO_ENABLED=1 GOOS=windows GOARCH=amd64 go build -v -tags static -ldflags "-s -w -H=windowsgui -extldflags=-static -X vencordinstaller/buildinfo.InstallerGitHash=$installer_hash" -o ../VencordInstaller.exe
