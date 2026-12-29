@@ -5,7 +5,7 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 
@@ -26,10 +26,6 @@ const result = await build({
             builder.onResolve({ filter: /^@/ }, args => ({ path: args.path, namespace: "discord" }));
             builder.onLoad({ filter: /.*/, namespace: "discord" }, () => ({
                 contents: "export default x=>x; export const Link=null, Paragraph=null, Devs={TwoSa:{}}, Forms={}; export const MessageStore={getMessage:(_,id)=>globalThis.testMessages.get(id)}, SelectedChannelStore={getChannelId:()=> 'channel'};"
-            }));
-            builder.onResolve({ filter: /\.css\?managed$/ }, args => ({ path: args.path, namespace: "managed-style" }));
-            builder.onLoad({ filter: /.*/, namespace: "managed-style" }, () => ({
-                contents: "export default 'arabic-ui-style';"
             }));
         }
     }]
@@ -845,20 +841,9 @@ test("oversized matched strings translate without entering translationCache and 
     assert.equal(oneTime.data, "تبدأ الخطط من \u200E$9.99\u200E فقط. يمكنك الإلغاء في أي وقت");
 });
 
-test("wires managed Arabic font stylesheet preserving gg sans for Latin and digits", () => {
+test("preserves Discord default font without injecting a managed Arabic font stylesheet", () => {
     const f = fixture();
-    assert.equal(f.api.default.managedStyle, "arabic-ui-style");
+    assert.equal(f.api.default.managedStyle, undefined);
     assert.equal(f.api.default.settings, undefined);
-
-    const css = readFileSync(new URL("../../src/plugins/arabicDiscord/style.css", import.meta.url), "utf8");
-    for (const weight of [400, 500, 600, 700]) {
-        assert.match(css, new RegExp(`font-weight:\\s*${weight};`));
-        assert.match(css, new RegExp(`https://cdn\\.jsdelivr\\.net/npm/@fontsource/ibm-plex-sans-arabic@5\\.3\\.0/files/ibm-plex-sans-arabic-arabic-${weight}-normal\\.woff2`));
-    }
-    assert.match(css, /size-adjust:\s*108%;/);
-    assert.match(css, /letter-spacing:\s*0;/);
-    assert.match(css, /unicode-range:\s*U\+0600-06FF/);
-    assert.doesNotMatch(css, /unicode-range:[^\n]*(?:U\+0000|U\+0030|U\+0041)/);
-    assert.match(css, /--font-primary:\s*"IBM Plex Sans Arabic",\s*"gg sans"/);
-    assert.match(css, /--font-display:\s*"IBM Plex Sans Arabic",\s*"gg sans"/);
+    assert.equal(existsSync(new URL("../../src/plugins/arabicDiscord/style.css", import.meta.url)), false);
 });

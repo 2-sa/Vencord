@@ -11,7 +11,6 @@ import definePlugin from "@utils/types";
 import { MessageStore, SelectedChannelStore } from "@webpack/common";
 
 import translations from "./ar.json";
-import managedStyle from "./style.css?managed";
 
 // --- Constants & Configuration ---
 
@@ -485,7 +484,6 @@ export default definePlugin({
     name: "ArabicUI",
     description: "يترجم واجهة ديسكورد إلى العربية.",
     authors: [Devs.TwoSa],
-    managedStyle,
     settingsAboutComponent: () => (
         <Paragraph>
             GitHub: <Link href="https://github.com/2-sa/Vencord">github.com/2-sa/Vencord</Link>
