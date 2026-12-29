@@ -1,6 +1,6 @@
 .vc-reply-time {
     display: inline-block;
-    margin-inline-start: 0.25rem;
+    margin-inline-start: 0.35rem;
     font-size: 0.75rem;
     line-height: 1.375rem;
     font-weight: 500;
@@ -8,6 +8,8 @@
     white-space: nowrap;
     user-select: none;
     cursor: default;
+    vertical-align: baseline;
+    unicode-bidi: isolate;
 }
 
 .vc-reply-time-hover {

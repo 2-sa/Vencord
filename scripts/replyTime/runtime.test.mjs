@@ -27,13 +27,11 @@ const pluginBuild = await build({
             builder.onLoad({ filter: /.*/, namespace: "css" }, () => ({ contents: 'export default "reply-time-style";' }));
             builder.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
                 contents: `
-                    export default x => x;
+                    export default Object.assign(x => x, { wrap: fn => fn });
                     export const Devs = { TwoSa: {} };
                     export const OptionType = { BOOLEAN: 0, NUMBER: 1, SELECT: 2 };
                     export const definePluginSettings = globalThis.makeSettings;
                     export const isPluginEnabled = name => globalThis.enabledPlugins.has(name);
-                    export const addMessageDecoration = (id, fn) => globalThis.decorations.set(id, fn);
-                    export const removeMessageDecoration = id => globalThis.decorations.delete(id);
                     export const ChannelStore = { getChannel: id => globalThis.channels.get(id) };
                     export const UserStore = {
                         getCurrentUser: () => globalThis.currentUser,
@@ -98,10 +96,9 @@ function createPluginFixture({ arabicEnabled = true } = {}) {
     vm.runInContext(pluginBuild.outputFiles[0].text, context);
     const plugin = context.module.exports.default;
 
-    function render(channelId, messageId) {
-        const decorator = decorations.get("ReplyTime");
-        assert.ok(decorator, "ReplyTime decoration should be registered");
-        const el = decorator({ channel: channels.get(channelId), message: { id: messageId } });
+    function render(_channelId, messageId) {
+        assert.equal(plugin.patches?.[0]?.find, "showCommunicationDisabledStyles");
+        const el = plugin.renderReplyTime({ message: { id: messageId } });
         if (!el) return null;
         return typeof el.type === "function" ? el.type(el.props) : el;
     }

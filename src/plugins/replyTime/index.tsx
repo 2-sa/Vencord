@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { addMessageDecoration, MessageDecorationProps, removeMessageDecoration } from "@api/MessageDecorations";
 import { isPluginEnabled } from "@api/PluginManager";
 import { definePluginSettings } from "@api/Settings";
+import ErrorBoundary from "@components/ErrorBoundary";
 import { Devs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
 import { Message } from "@vencord/discord-types";
@@ -94,30 +94,42 @@ function ReplyTimeLabel({ timing }: { timing: ReplyTiming; }) {
     const className = showOnHoverOnly ? "vc-reply-time vc-reply-time-hover" : "vc-reply-time";
 
     return (
-        <span className={className} title={tooltip}>
+        <span className={className} dir={isArabic ? "rtl" : "ltr"} title={tooltip}>
             {label}
         </span>
     );
 }
 
-function renderReplyTimeDecoration({ channel, message }: MessageDecorationProps) {
-    // Fast-path exit: zero React hooks or allocations outside 1-on-1 DMs or untracked/old messages.
-    if (!running || !channel?.isDM?.() || !message?.id) return null;
+const renderReplyTime = ErrorBoundary.wrap(({ message }: { message?: Message; }) => {
+    // Fast-path exit: tracker only stores live 1-on-1 DM replies, so non-DM and old messages exit in O(1).
+    if (!running || !message?.id) return null;
 
     const timing = tracker.getTiming(message.id);
     if (!timing) return null;
 
     return <ReplyTimeLabel timing={timing} />;
-}
+}, { noop: true });
 
 export default definePlugin({
     name: "ReplyTime",
     description: "يعرض بهدوء مدة الرد بينك وبين الطرف الآخر في الرسائل الخاصة للجلسة الحالية فقط.",
     authors: [Devs.TwoSa],
     tags: ["Chat", "Utility"],
-    dependencies: ["MessageDecorationsAPI"],
     managedStyle,
     settings,
+
+    patches: [
+        {
+            find: "showCommunicationDisabledStyles",
+            replacement: {
+                // Render after the message timestamp so the timestamp never shifts from its default position.
+                match: /(?<=return\s*\(0,\i\.jsxs?\)\(.+!\i&&)(\(0,\i.jsxs?\)\(.+?\{.+?\}\))/,
+                replace: "[$1, $self.renderReplyTime(arguments[0])]"
+            }
+        }
+    ],
+
+    renderReplyTime,
 
     flux: {
         MESSAGE_CREATE({ message, optimistic }: { message?: Message; optimistic?: boolean; }) {
@@ -157,12 +169,10 @@ export default definePlugin({
 
     start() {
         running = true;
-        addMessageDecoration("ReplyTime", renderReplyTimeDecoration);
     },
 
     stop() {
         running = false;
-        removeMessageDecoration("ReplyTime");
         tracker.clear();
     }
 });
