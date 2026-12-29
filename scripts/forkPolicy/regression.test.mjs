@@ -144,6 +144,8 @@ test("fork-owned source files avoid raw console calls and TODO/FIXME stubs", () 
         "src/plugins/arabicDiscord/index.tsx",
         "src/plugins/rtl/index.ts",
         "src/plugins/hideDms/index.tsx",
+        "src/plugins/replyTime/index.tsx",
+        "src/plugins/replyTime/tracker.ts",
         "src/utils/arabicUiDefaults.ts"
     ];
     for (const file of forkFiles) {

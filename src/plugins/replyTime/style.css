@@ -1,0 +1,22 @@
+.vc-reply-time {
+    display: inline-block;
+    margin-inline-start: 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1.375rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    white-space: nowrap;
+    user-select: none;
+    cursor: default;
+}
+
+.vc-reply-time-hover {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+}
+
+[class*="message_"]:hover .vc-reply-time-hover,
+[class*="message_"]:focus-within .vc-reply-time-hover,
+.vc-reply-time-hover:hover {
+    opacity: 1;
+}

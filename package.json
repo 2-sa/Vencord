@@ -34,9 +34,10 @@
         "testArabicUI": "node --test scripts/arabicui/*.test.mjs && node scripts/arabicui/check-translations.mjs",
         "testRTL": "node --test scripts/rtl/*.test.mjs",
         "testHideDMs": "node --test scripts/hideDms/*.test.mjs",
+        "testReplyTime": "node --test scripts/replyTime/*.test.mjs",
         "testForkPolicy": "node --test scripts/forkPolicy/*.test.mjs",
-        "test": "pnpm testArabicUI && pnpm testRTL && pnpm testHideDMs && pnpm testForkPolicy && pnpm buildStandalone && pnpm testTsc && pnpm lint && pnpm generatePluginJson",
-        "testWeb": "pnpm testArabicUI && pnpm testHideDMs && pnpm testForkPolicy && pnpm lint && pnpm buildWeb && pnpm testTsc",
+        "test": "pnpm testArabicUI && pnpm testRTL && pnpm testHideDMs && pnpm testReplyTime && pnpm testForkPolicy && pnpm buildStandalone && pnpm testTsc && pnpm lint && pnpm generatePluginJson",
+        "testWeb": "pnpm testArabicUI && pnpm testHideDMs && pnpm testReplyTime && pnpm testForkPolicy && pnpm lint && pnpm buildWeb && pnpm testTsc",
         "testTsc": "tsc --noEmit",
         "test:ts": "tsc --noEmit",
         "bump": "./scripts/bump.sh"
