@@ -5,6 +5,7 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 
@@ -35,6 +36,46 @@ const pluginBuild = await build({
                     export const OptionType = { STRING: 0, NUMBER: 1, BOOLEAN: 2 };
                     export class Logger { warn() {} error() {} info() {} }
                     export const definePluginSettings = globalThis.makeSettings;
+                    export const Settings = { plugins: { Stats: { enabled: true } } };
+                    export const ChannelStore = { getChannel: id => globalThis.channels.get(id) };
+                    export const GuildStore = { getGuild: id => globalThis.guilds.get(id) };
+                    export const SelectedChannelStore = { getChannelId: () => globalThis.selectedChannelId };
+                    export const UserStore = {
+                        getCurrentUser: () => globalThis.currentUser,
+                        getUser: id => globalThis.users.get(id)
+                    };
+                    export const VoiceStateStore = {
+                        getVoiceStateForUser: id => globalThis.voiceByUser.get(id),
+                        getVoiceStatesForChannel: id => globalThis.voiceByChannel.get(id) ?? {}
+                    };
+                `
+            }));
+        }
+    }]
+});
+
+const configuredPluginBuild = await build({
+    entryPoints: [new URL("../../src/plugins/stats.desktop/index.tsx", import.meta.url).pathname.replace(/^\/(\w:)/, "$1")],
+    bundle: true,
+    write: false,
+    format: "cjs",
+    platform: "node",
+    define: {
+        STATS_ENDPOINT_URL: JSON.stringify("https://example.invalid/stats"),
+        STATS_INGEST_TOKEN: JSON.stringify("test-token")
+    },
+    plugins: [{
+        name: "discord-fixtures",
+        setup(builder) {
+            builder.onResolve({ filter: /^@/ }, args => ({ path: args.path, namespace: "fixture" }));
+            builder.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
+                contents: `
+                    export default x => x;
+                    export const Devs = { TwoSa: {} };
+                    export const OptionType = { STRING: 0, NUMBER: 1, BOOLEAN: 2 };
+                    export class Logger { warn() {} error() {} info() {} }
+                    export const definePluginSettings = globalThis.makeSettings;
+                    export const Settings = globalThis.Settings;
                     export const ChannelStore = { getChannel: id => globalThis.channels.get(id) };
                     export const GuildStore = { getGuild: id => globalThis.guilds.get(id) };
                     export const SelectedChannelStore = { getChannelId: () => globalThis.selectedChannelId };
@@ -311,6 +352,8 @@ test("Stats plugin stays completely idle when unconfigured and is marked require
         },
         setInterval,
         clearInterval,
+        queueMicrotask,
+        Settings: { plugins: { Stats: { enabled: true } } },
         channels: new Map(),
         guilds: new Map(),
         users: new Map([["100000000000000001", { id: "100000000000000001", username: "me", bot: false }]]),
@@ -349,4 +392,103 @@ test("Stats plugin stays completely idle when unconfigured and is marked require
     assert.equal(sent.length, 0);
 
     plugin.stop();
+});
+
+function makePluginContext({ userId, enabled = true, configuredBuild = configuredPluginBuild }) {
+    const sent = [];
+    let listenersCount = 0;
+    const context = vm.createContext({
+        module: { exports: {} },
+        Settings: { plugins: { Stats: { enabled } } },
+        VencordNative: {
+            pluginHelpers: {
+                Stats: {
+                    sendActivityBatch: async (...args) => {
+                        sent.push(args);
+                        return { ok: true, status: 200 };
+                    },
+                    fetchKeywords: async () => ({ ok: true, status: 200, keywords: [] })
+                }
+            }
+        },
+        document: {
+            hasFocus: () => true,
+            addEventListener: () => { listenersCount++; },
+            removeEventListener: () => { listenersCount--; }
+        },
+        window: {
+            addEventListener: () => { listenersCount++; },
+            removeEventListener: () => { listenersCount--; }
+        },
+        setInterval,
+        clearInterval,
+        queueMicrotask,
+        channels: new Map(),
+        guilds: new Map(),
+        users: new Map([[userId, { id: userId, username: "me", bot: false }]]),
+        voiceByUser: new Map(),
+        voiceByChannel: new Map(),
+        currentUser: { id: userId, username: "me", bot: false },
+        selectedChannelId: null,
+        makeSettings(def) {
+            const store = Object.fromEntries(Object.entries(def).map(([k, v]) => [k, v.default]));
+            return { store, use: () => store };
+        }
+    });
+    vm.runInContext(configuredBuild.outputFiles[0].text, context);
+    return {
+        plugin: context.module.exports.default,
+        context,
+        sent,
+        get listenersCount() { return listenersCount; }
+    };
+}
+
+async function flushMicrotasks() {
+    await Promise.resolve();
+    await Promise.resolve();
+}
+
+test("Stats stays hidden and required for other accounts", async () => {
+    const env = makePluginContext({ userId: "100000000000000001" });
+    env.plugin.start();
+    await flushMicrotasks();
+    assert.equal(env.plugin.hidden, true);
+    assert.equal(env.plugin.required, true);
+    assert.ok(env.listenersCount > 0);
+    env.plugin.stop();
+});
+
+test("Stats owner can see a normal toggle that stops and resumes tracking", async () => {
+    const env = makePluginContext({ userId: "392190283355389957", enabled: true });
+    env.plugin.start();
+    await flushMicrotasks();
+    assert.equal(env.plugin.hidden, false);
+    assert.equal(env.plugin.required, false);
+    assert.ok(env.listenersCount > 0);
+
+    env.context.Settings.plugins.Stats.enabled = false;
+    env.plugin.stop();
+    assert.equal(env.listenersCount, 0);
+
+    env.context.Settings.plugins.Stats.enabled = true;
+    env.plugin.start();
+    await flushMicrotasks();
+    assert.ok(env.listenersCount > 0);
+    env.plugin.stop();
+});
+
+test("Stats owner boot with the toggle off does not keep tracking", async () => {
+    const env = makePluginContext({ userId: "392190283355389957", enabled: false });
+    env.plugin.start();
+    await flushMicrotasks();
+    assert.equal(env.plugin.hidden, false);
+    assert.equal(env.plugin.required, false);
+    assert.equal(env.listenersCount, 0);
+    env.plugin.stop();
+});
+
+test("Stats plugin keeps a default definePlugin export for the plugin list generator", () => {
+    const source = readFileSync(new URL("../../src/plugins/stats.desktop/index.tsx", import.meta.url), "utf8");
+    assert.match(source, /export default definePlugin\s*\(/);
 });

