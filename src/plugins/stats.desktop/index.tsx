@@ -14,6 +14,8 @@ import {
     ActivityFlushPayload,
     ActivityTracker,
     CompanionInfo,
+    MAX_NAME_LENGTH,
+    MAX_VOICE_COMPANIONS,
     TextContext,
     VoiceContext
 } from "./tracker";
@@ -25,6 +27,7 @@ const logger = new Logger("Stats");
 const Native = VencordNative.pluginHelpers.Stats as PluginNative<typeof import("./native")>;
 
 const FLUSH_INTERVAL_MS = 60_000;
+const KEYWORD_REFRESH_EVERY_FLUSHES = 5;
 const IDLE_TIMEOUT_MS = 3 * 60_000;
 const INTERACTION_THROTTLE_MS = 15_000;
 
@@ -34,6 +37,7 @@ let windowFocused = true;
 let lastInteractionMs = Date.now();
 let flushTimer: ReturnType<typeof setInterval> | undefined;
 let flushing = false;
+let flushesSinceKeywordRefresh = 0;
 
 const tracker = new ActivityTracker();
 
@@ -66,9 +70,10 @@ function toCompanionInfo(userId: string, guildId: string): CompanionInfo | null 
     return {
         userId,
         username: user?.username ?? "",
-        displayName: (user as { globalName?: string; } | undefined)?.globalName || user?.username || "",
+        displayName: ((user as { globalName?: string; } | undefined)?.globalName || user?.username || "").slice(0, MAX_NAME_LENGTH),
         avatar: user?.avatar ?? null,
-        guildId
+        guildId,
+        guildName: guildId ? (GuildStore.getGuild(guildId)?.name ?? "").slice(0, MAX_NAME_LENGTH) : ""
     };
 }
 
@@ -86,7 +91,7 @@ function buildTextContext(channelId: string | undefined | null): TextContext | n
             guildId: "",
             guildName: "",
             guildIcon: null,
-            channelName: recipient?.displayName || recipient?.username || "DM",
+            channelName: (recipient?.displayName || recipient?.username || "DM").slice(0, MAX_NAME_LENGTH),
             channelType: "dm",
             dmRecipient: recipient
         };
@@ -98,7 +103,7 @@ function buildTextContext(channelId: string | undefined | null): TextContext | n
             guildId: "",
             guildName: "",
             guildIcon: null,
-            channelName: channel.name || "Group DM",
+            channelName: (channel.name || "Group DM").slice(0, MAX_NAME_LENGTH),
             channelType: "group_dm"
         };
     }
@@ -108,9 +113,9 @@ function buildTextContext(channelId: string | undefined | null): TextContext | n
     return {
         channelId: channel.id,
         guildId: channel.guild_id,
-        guildName: guild?.name ?? "",
+        guildName: (guild?.name ?? "").slice(0, MAX_NAME_LENGTH),
         guildIcon: guild?.icon ?? null,
-        channelName: channel.name ?? "",
+        channelName: (channel.name ?? "").slice(0, MAX_NAME_LENGTH),
         channelType: "text"
     };
 }
@@ -133,16 +138,21 @@ function buildVoiceState(): { voice: VoiceContext | null; companions: CompanionI
     const voice: VoiceContext = {
         channelId: channel.id,
         guildId,
-        guildName: guild?.name ?? "",
+        guildName: (guild?.name ?? "").slice(0, MAX_NAME_LENGTH),
         guildIcon: guild?.icon ?? null,
-        channelName: channel.name || (isDm ? "DM Call" : isGroupDm ? "Group Call" : ""),
-        channelType: isDm ? "dm" : isGroupDm ? "group_dm" : "voice"
+        channelName: (channel.name || (isDm ? "DM Call" : isGroupDm ? "Group Call" : "")).slice(0, MAX_NAME_LENGTH),
+        channelType: isDm ? "dm" : isGroupDm ? "group_dm" : "voice",
+        selfMute: Boolean(myState?.selfMute || myState?.mute),
+        selfDeaf: Boolean(myState?.selfDeaf || myState?.deaf),
+        selfVideo: Boolean(myState?.selfVideo),
+        selfStream: Boolean(myState?.selfStream || myState?.stream)
     };
 
     const companions: CompanionInfo[] = [];
     const states = VoiceStateStore.getVoiceStatesForChannel(channelId) as Record<string, { userId?: string; }> | undefined;
     if (states) {
         for (const key of Object.keys(states)) {
+            if (companions.length >= MAX_VOICE_COMPANIONS) break;
             const uid = states[key]?.userId || key;
             if (!uid || uid === currentUser.id) continue;
             const info = toCompanionInfo(uid, guildId);
@@ -172,6 +182,24 @@ function syncVoiceState(nowMs = Date.now()): void {
     tracker.setVoiceState(voice, companions, nowMs);
 }
 
+async function refreshKeywords(): Promise<void> {
+    if (!activeTracking || !isConfigured() || !Native?.fetchKeywords) return;
+    const res = await Native.fetchKeywords(getEndpointUrl(), getIngestToken());
+    if (!res.ok) {
+        logger.warn(`Failed to load Stats keywords (status ${res.status}): ${res.error ?? "unknown"}`);
+        return;
+    }
+    tracker.setKeywords(res.keywords ?? []);
+}
+
+function parseMessageTimeMs(timestamp: unknown, fallbackMs: number): number {
+    if (typeof timestamp === "string" || typeof timestamp === "number") {
+        const parsed = new Date(timestamp).getTime();
+        if (Number.isFinite(parsed)) return parsed;
+    }
+    return fallbackMs;
+}
+
 async function sendPayload(payload: ActivityFlushPayload | null): Promise<void> {
     if (!payload || !isConfigured() || !Native?.sendActivityBatch) return;
     const res = await Native.sendActivityBatch(
@@ -183,6 +211,7 @@ async function sendPayload(payload: ActivityFlushPayload | null): Promise<void> 
         logger.warn(`Failed to sync activity batch (status ${res.status}): ${res.error ?? "unknown"}`);
         tracker.restoreFailedPayload(payload);
     }
+    // Successful sends drop the flushed payload; pending maps were already cleared in takeFlushPayload.
 }
 
 async function flushNow(stopActive = false): Promise<void> {
@@ -196,9 +225,35 @@ async function flushNow(stopActive = false): Promise<void> {
     flushing = true;
     try {
         await sendPayload(payload);
+        flushesSinceKeywordRefresh++;
+        if (flushesSinceKeywordRefresh >= KEYWORD_REFRESH_EVERY_FLUSHES) {
+            flushesSinceKeywordRefresh = 0;
+            await refreshKeywords();
+        }
     } finally {
         flushing = false;
     }
+}
+
+function resolveActivityContext(channelId: string | undefined | null): TextContext | VoiceContext | null {
+    const text = buildTextContext(channelId);
+    if (text) return text;
+    if (!channelId) return null;
+    const channel = ChannelStore.getChannel(channelId);
+    if (!channel) return null;
+    const isDm = Boolean(channel.isDM?.());
+    const isGroupDm = Boolean(channel.isGroupDM?.());
+    const guildId = channel.guild_id ?? "";
+    const guild = guildId ? GuildStore.getGuild(guildId) : undefined;
+    if (!guildId && !isDm && !isGroupDm) return null;
+    return {
+        channelId: channel.id,
+        guildId,
+        guildName: (guild?.name ?? "").slice(0, MAX_NAME_LENGTH),
+        guildIcon: guild?.icon ?? null,
+        channelName: (channel.name || (isDm ? "DM" : isGroupDm ? "Group DM" : "")).slice(0, MAX_NAME_LENGTH),
+        channelType: isDm ? "dm" : isGroupDm ? "group_dm" : "text"
+    };
 }
 
 function handleAccountSync(nowMs = Date.now()): void {
@@ -235,6 +290,8 @@ function activateTracking(): void {
     window.addEventListener("beforeunload", onBeforeUnload);
 
     handleAccountSync(lastInteractionMs);
+    flushesSinceKeywordRefresh = 0;
+    void refreshKeywords();
     flushTimer = setInterval(() => {
         void flushNow(false);
     }, FLUSH_INTERVAL_MS);
@@ -250,6 +307,8 @@ function deactivateTracking(flushPending: boolean): void {
     activeTracking = false;
     if (flushTimer !== undefined) clearInterval(flushTimer);
     flushTimer = undefined;
+    flushesSinceKeywordRefresh = 0;
+    tracker.setKeywords([]);
 
     document.removeEventListener("pointerdown", onUserInteraction, true);
     document.removeEventListener("keydown", onUserInteraction, true);
@@ -274,6 +333,32 @@ export default definePlugin({
             if (!activeTracking) return;
             const prevPayload = tracker.setAccount(null, Date.now());
             if (prevPayload) void sendPayload(prevPayload);
+        },
+
+        MESSAGE_CREATE({ message, optimistic }: { message?: { id?: string; channel_id?: string; content?: string; timestamp?: string; author?: { id?: string; bot?: boolean; }; }; optimistic?: boolean; }) {
+            if (!activeTracking || optimistic || !message?.channel_id) return;
+            const currentUserId = UserStore.getCurrentUser()?.id;
+            if (!currentUserId || message.author?.id !== currentUserId || message.author?.bot) return;
+            const context = resolveActivityContext(message.channel_id);
+            if (!context) return;
+            const nowMs = Date.now();
+            tracker.recordMessage(context, nowMs);
+            if (!message.id || typeof message.content !== "string" || message.content.length === 0) return;
+            tracker.recordOwnKeywordMessage({
+                messageId: message.id,
+                content: message.content,
+                sentAtMs: parseMessageTimeMs(message.timestamp, nowMs),
+                context
+            });
+        },
+
+        MESSAGE_REACTION_ADD({ channelId, userId }: { channelId?: string; userId?: string; }) {
+            if (!activeTracking || !channelId) return;
+            const currentUserId = UserStore.getCurrentUser()?.id;
+            if (!currentUserId || userId !== currentUserId) return;
+            const context = resolveActivityContext(channelId);
+            if (!context) return;
+            tracker.recordReaction(context, Date.now());
         },
 
         CHANNEL_SELECT() {
@@ -301,6 +386,30 @@ export default definePlugin({
             );
             if (!relevant) return;
 
+            syncVoiceState();
+        },
+
+        AUDIO_TOGGLE_SELF_MUTE() {
+            syncVoiceState();
+        },
+
+        AUDIO_TOGGLE_SELF_DEAF() {
+            syncVoiceState();
+        },
+
+        AUDIO_SET_SELF_MUTE() {
+            syncVoiceState();
+        },
+
+        MEDIA_ENGINE_SET_VIDEO_ENABLED() {
+            syncVoiceState();
+        },
+
+        STREAM_START() {
+            syncVoiceState();
+        },
+
+        STREAM_STOP() {
             syncVoiceState();
         }
     },

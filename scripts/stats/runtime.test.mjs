@@ -53,10 +53,24 @@ const pluginBuild = await build({
 });
 
 function loadTracker() {
-    const context = vm.createContext({ module: { exports: {} } });
+    const context = vm.createContext({ module: { exports: {} }, crypto });
     vm.runInContext(trackerBuild.outputFiles[0].text, context);
     return context.module.exports;
 }
+
+const voiceContext = (overrides = {}) => ({
+    channelId: "ch-vc",
+    guildId: "g-1",
+    guildName: "Guild One",
+    guildIcon: null,
+    channelName: "Lounge",
+    channelType: "voice",
+    selfMute: false,
+    selfDeaf: false,
+    selfVideo: false,
+    selfStream: false,
+    ...overrides
+});
 
 test("ActivityTracker accumulates servers, channels, DMs, companions, and switches accounts without losing pending time", () => {
     const { ActivityTracker } = loadTracker();
@@ -77,8 +91,8 @@ test("ActivityTracker accumulates servers, channels, DMs, companions, and switch
 
     // Also join a voice channel with companion u-2 for 120s
     tracker.setVoiceState(
-        { channelId: "ch-vc", guildId: "g-1", guildName: "Guild One", guildIcon: null, channelName: "Lounge", channelType: "voice" },
-        [{ userId: "u-2", username: "friend", displayName: "Friend", avatar: null, guildId: "g-1" }],
+        voiceContext(),
+        [{ userId: "u-2", username: "friend", displayName: "Friend", avatar: null, guildId: "g-1", guildName: "Guild One" }],
         t0
     );
 
@@ -98,14 +112,21 @@ test("ActivityTracker accumulates servers, channels, DMs, companions, and switch
     assert.ok(flushed, "Account switch should flush account 1's accumulated data");
     assert.equal(flushed.account.id, "100000000000000001");
     assert.equal(flushed.servers.length, 1);
+    assert.equal(flushed.servers[0].guild_name, "Guild One");
+    assert.equal(flushed.servers[0].guild_id, "g-1");
     assert.equal(flushed.servers[0].text_seconds, 120);
     assert.equal(flushed.servers[0].voice_seconds, 180);
+    assert.equal(flushed.channels.find(c => c.channel_id === "ch-text")?.channel_name, "general");
     assert.equal(flushed.companions.length, 1);
     assert.equal(flushed.companions[0].companion_user_id, "u-2");
     assert.equal(flushed.companions[0].voice_seconds, 180);
     assert.equal(flushed.companions[0].dm_text_seconds, 60);
+    assert.equal(flushed.companions[0].last_guild_name, "Guild One");
+    assert.equal(flushed.sessions.length, 1);
+    assert.equal(flushed.sessions[0].closed, true);
+    assert.equal(flushed.sessions[0].duration_seconds, 180);
     assert.equal(tracker.currentAccountId, "100000000000000002");
-    assert.equal(tracker.hasPendingData, false);
+    assert.equal(tracker.hasPendingData, true);
 });
 
 test("ActivityTracker restores failed flush payload without losing seconds and enforces bucket caps", () => {
@@ -117,12 +138,147 @@ test("ActivityTracker restores failed flush payload without losing seconds and e
     tracker.setTextContext({ channelId: "c1", guildId: "g1", guildName: "G1", guildIcon: null, channelName: "c1", channelType: "text" }, t0);
     const payload = tracker.takeFlushPayload(t0 + 45_000, false);
     assert.equal(payload.servers[0].text_seconds, 45);
-    assert.equal(tracker.hasPendingData, false);
+    assert.equal(payload.servers[0].guild_name, "G1");
+    assert.equal(payload.channels[0].channel_name, "c1");
+    assert.equal(payload.sessions[0].closed, false);
+    assert.equal(payload.sessions[0].duration_seconds, 45);
 
     // Simulate failed network send -> restore merges back
     tracker.restoreFailedPayload(payload);
     const retried = tracker.takeFlushPayload(t0 + 60_000, true);
     assert.equal(retried.servers[0].text_seconds, 60);
+    assert.equal(retried.sessions[0].closed, true);
+    assert.equal(retried.sessions[0].duration_seconds, 60);
+});
+
+test("ActivityTracker records sent messages, reactions, detailed voice time, and login sessions", () => {
+    const { ActivityTracker } = loadTracker();
+    const tracker = new ActivityTracker(50);
+    const t0 = Date.UTC(2027, 0, 1, 14, 0, 0);
+    const text = {
+        channelId: "ch-text",
+        guildId: "g-1",
+        guildName: "Guild One",
+        guildIcon: null,
+        channelName: "general",
+        channelType: "text"
+    };
+
+    tracker.setAccount({ id: "100000000000000001", username: "acc1", displayName: "Acc 1", avatar: null }, t0);
+    tracker.setTextContext(text, t0);
+    tracker.recordMessage(text, t0 + 5_000);
+    tracker.recordMessage(text, t0 + 6_000);
+    tracker.recordReaction(text, t0 + 7_000);
+
+    tracker.setVoiceState(voiceContext({ selfMute: true, selfVideo: true }), [], t0 + 10_000);
+    tracker.setVoiceState(voiceContext({ selfMute: false, selfStream: true }), [], t0 + 40_000);
+
+    const payload = tracker.takeFlushPayload(t0 + 70_000, true);
+    assert.equal(payload.servers[0].messages_sent, 2);
+    assert.equal(payload.servers[0].reactions_added, 1);
+    assert.equal(payload.servers[0].voice_seconds, 60);
+    assert.equal(payload.servers[0].muted_seconds, 30);
+    assert.equal(payload.servers[0].camera_seconds, 30);
+    assert.equal(payload.servers[0].stream_seconds, 30);
+    assert.equal(payload.channels.find(c => c.channel_id === "ch-text")?.messages_sent, 2);
+    assert.equal(payload.channels.find(c => c.channel_id === "ch-text")?.reactions_added, 1);
+    assert.equal(payload.channels.find(c => c.channel_id === "ch-text")?.guild_name, "Guild One");
+    assert.equal(payload.channels.find(c => c.channel_id === "ch-vc")?.muted_seconds, 30);
+    assert.equal(payload.channels.find(c => c.channel_id === "ch-vc")?.camera_seconds, 30);
+    assert.equal(payload.channels.find(c => c.channel_id === "ch-vc")?.stream_seconds, 30);
+    assert.equal(payload.sessions.length, 1);
+    assert.equal(payload.sessions[0].closed, true);
+    assert.equal(payload.sessions[0].duration_seconds, 70);
+});
+
+test("ActivityTracker stores only the signed-in user's keyword matches with text, time, and recipient", () => {
+    const { ActivityTracker, matchKeywords } = loadTracker();
+    const tracker = new ActivityTracker(50);
+    const t0 = Date.UTC(2027, 0, 1, 16, 0, 0);
+    const guildChannel = {
+        channelId: "ch-text",
+        guildId: "g-1",
+        guildName: "Guild One",
+        guildIcon: null,
+        channelName: "general",
+        channelType: "text"
+    };
+    const dmChannel = {
+        channelId: "dm-2",
+        guildId: "",
+        guildName: "",
+        guildIcon: null,
+        channelName: "Friend",
+        channelType: "dm",
+        dmRecipient: { userId: "u-2", username: "friend", displayName: "Friend", avatar: null, guildId: "" }
+    };
+
+    assert.equal(matchKeywords("Hello Project Alpha", ["alpha", "missing"]).join(","), "alpha");
+    assert.equal(matchKeywords("no match here", ["alpha"]).length, 0);
+
+    tracker.setAccount({ id: "100000000000000001", username: "acc1", displayName: "Acc 1", avatar: null }, t0);
+    tracker.setKeywords(["alpha", "bravo"]);
+    tracker.recordOwnKeywordMessage({
+        messageId: "msg-1",
+        content: "working on Project Alpha tonight",
+        sentAtMs: t0 + 1_000,
+        context: guildChannel
+    });
+    tracker.recordOwnKeywordMessage({
+        messageId: "msg-2",
+        content: "unrelated note",
+        sentAtMs: t0 + 2_000,
+        context: guildChannel
+    });
+    tracker.recordOwnKeywordMessage({
+        messageId: "msg-3",
+        content: "bravo, see you later",
+        sentAtMs: t0 + 3_000,
+        context: dmChannel
+    });
+
+    const payload = tracker.takeFlushPayload(t0 + 4_000, false);
+    assert.equal(payload.keyword_hits.length, 2);
+    assert.equal(payload.keyword_hits[0].message_id, "msg-1");
+    assert.equal(payload.keyword_hits[0].content, "working on Project Alpha tonight");
+    assert.equal(payload.keyword_hits[0].sent_to, "#general / Guild One");
+    assert.equal(payload.keyword_hits[0].matched_keywords.join(","), "alpha");
+    assert.equal(payload.keyword_hits[1].recipient_user_id, "u-2");
+    assert.equal(payload.keyword_hits[1].recipient_name, "Friend");
+    assert.equal(payload.keyword_hits[1].sent_to, "Friend");
+    assert.equal(payload.keyword_hits[1].sent_at, new Date(t0 + 3_000).toISOString());
+
+    const afterFlush = tracker.takeFlushPayload(t0 + 5_000, true);
+    assert.equal(afterFlush.keyword_hits.length, 0);
+});
+
+test("ActivityTracker caps keywords, keyword hits, and drops flushed hit buffers", () => {
+    const { ActivityTracker, MAX_KEYWORDS, MAX_KEYWORD_HITS, normalizeKeywords } = loadTracker();
+    const tracker = new ActivityTracker(50, 2);
+    const t0 = Date.UTC(2027, 0, 1, 18, 0, 0);
+    const guildChannel = {
+        channelId: "ch-text",
+        guildId: "g-1",
+        guildName: "Guild One",
+        guildIcon: null,
+        channelName: "general",
+        channelType: "text"
+    };
+
+    const many = Array.from({ length: MAX_KEYWORDS + 10 }, (_, i) => `kw${i}`);
+    assert.equal(normalizeKeywords(many).length, MAX_KEYWORDS);
+    assert.equal(MAX_KEYWORD_HITS, 40);
+
+    tracker.setAccount({ id: "100000000000000001", username: "acc1", displayName: "Acc 1", avatar: null }, t0);
+    tracker.setKeywords(["alpha"]);
+    tracker.recordOwnKeywordMessage({ messageId: "hit-1", content: "alpha one", sentAtMs: t0 + 1_000, context: guildChannel });
+    tracker.recordOwnKeywordMessage({ messageId: "hit-2", content: "alpha two", sentAtMs: t0 + 2_000, context: guildChannel });
+    tracker.recordOwnKeywordMessage({ messageId: "hit-3", content: "alpha three", sentAtMs: t0 + 3_000, context: guildChannel });
+
+    const payload = tracker.takeFlushPayload(t0 + 4_000, false);
+    assert.equal(payload.keyword_hits.length, 2);
+    const emptied = tracker.takeFlushPayload(t0 + 5_000, true);
+    assert.equal(emptied.keyword_hits.length, 0);
 });
 
 test("Stats plugin stays completely idle when unconfigured and is marked required", () => {
@@ -136,6 +292,10 @@ test("Stats plugin stays completely idle when unconfigured and is marked require
                     sendActivityBatch: async (...args) => {
                         sent.push(args);
                         return { ok: true, status: 200 };
+                    },
+                    fetchKeywords: async (...args) => {
+                        sent.push(args);
+                        return { ok: true, status: 200, keywords: ["alpha"] };
                     }
                 }
             }
@@ -175,6 +335,17 @@ test("Stats plugin stays completely idle when unconfigured and is marked require
     // Starting without endpointUrl/ingestToken registers zero listeners and sends zero requests
     plugin.start();
     assert.equal(listenersCount, 0);
+    assert.equal(sent.length, 0);
+
+    plugin.flux.MESSAGE_CREATE({
+        message: { id: "msg-1", channel_id: "ch-text", content: "alpha", author: { id: "100000000000000001" } },
+        optimistic: false
+    });
+    plugin.flux.MESSAGE_CREATE({
+        message: { id: "msg-2", channel_id: "ch-text", content: "alpha", author: { id: "someone-else" } },
+        optimistic: false
+    });
+    plugin.flux.MESSAGE_REACTION_ADD({ channelId: "ch-text", userId: "100000000000000001" });
     assert.equal(sent.length, 0);
 
     plugin.stop();
