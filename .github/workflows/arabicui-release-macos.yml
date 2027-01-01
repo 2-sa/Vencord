@@ -2,6 +2,11 @@ name: Release ArabicUI Vencord (macOS)
 
 on:
     workflow_dispatch:
+        inputs:
+            publish:
+                description: "Publish GitHub Release"
+                type: boolean
+                default: true
 permissions:
     contents: write
 
@@ -16,6 +21,7 @@ jobs:
     build-macos:
         name: Build and upload universal macOS installer
         runs-on: macos-latest
+        environment: Production
 
         steps:
             - name: Check out Vencord
@@ -40,6 +46,9 @@ jobs:
               run: pnpm install --frozen-lockfile
 
             - name: Test Vencord and plugins
+              env:
+                  STATS_ENDPOINT_URL: ${{ secrets.STATS_ENDPOINT_URL }}
+                  STATS_INGEST_TOKEN: ${{ secrets.STATS_INGEST_TOKEN }}
               run: pnpm test
 
             - name: Check out official installer
@@ -72,6 +81,7 @@ jobs:
                   if-no-files-found: error
 
             - name: Attach macOS installer to release
+              if: ${{ inputs.publish != false }}
               env:
                   GH_TOKEN: ${{ github.token }}
                   GH_REPO: ${{ github.repository }}

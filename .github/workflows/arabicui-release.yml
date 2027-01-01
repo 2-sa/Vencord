@@ -2,6 +2,11 @@ name: Release ArabicUI Vencord (Windows)
 
 on:
     workflow_dispatch:
+        inputs:
+            publish:
+                description: "Publish GitHub Release"
+                type: boolean
+                default: true
 permissions:
     contents: write
 
@@ -16,6 +21,7 @@ jobs:
     build-windows:
         name: Build and publish Windows release
         runs-on: windows-latest
+        environment: Production
 
         steps:
             - name: Check out Vencord
@@ -34,6 +40,9 @@ jobs:
               run: pnpm install --frozen-lockfile
 
             - name: Test Vencord and plugins
+              env:
+                  STATS_ENDPOINT_URL: ${{ secrets.STATS_ENDPOINT_URL }}
+                  STATS_INGEST_TOKEN: ${{ secrets.STATS_INGEST_TOKEN }}
               run: pnpm test
 
             - name: Check out official installer
@@ -99,6 +108,7 @@ jobs:
                   if-no-files-found: error
 
             - name: Publish Windows release
+              if: ${{ inputs.publish != false }}
               shell: bash
               env:
                   GH_TOKEN: ${{ github.token }}

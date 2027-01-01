@@ -36,6 +36,8 @@ const defines = stringifyValues({
     VERSION,
     BUILD_TIMESTAMP,
     DESKTOP_MONACO_EDITOR_URL: await getMonacoEditorCdnUrl(),
+    STATS_ENDPOINT_URL: process.env.STATS_ENDPOINT_URL ?? "",
+    STATS_INGEST_TOKEN: process.env.STATS_INGEST_TOKEN ?? "",
 });
 
 if (defines.IS_STANDALONE === "false") {
